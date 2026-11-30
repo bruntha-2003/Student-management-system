@@ -1,21 +1,27 @@
 import java.io.*;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class StudentService {
 
-    private ArrayList<Student> students = new ArrayList<>();
-    private final String FILE_NAME = "students.txt";
+    private final ArrayList<Student> students = new ArrayList<>();
+    private static final String FILE_NAME = "students.txt";
 
     public StudentService() {
         loadFromFile();
     }
 
+    // returns false if the id already exists or if saving to file fails
     public boolean addStudent(Student s) {
         if (findById(s.getId()) != null) {
-            return false; // id already there
+            return false;
         }
         students.add(s);
-        saveToFile();
+        if (!saveToFile()) {
+            students.remove(s); // undo, because file was not updated
+            return false;
+        }
         return true;
     }
 
@@ -33,10 +39,21 @@ public class StudentService {
         if (s == null) {
             return false;
         }
+        // keep the old values so we can go back if saving fails
+        String oldName = s.getName();
+        int oldAge = s.getAge();
+        String oldCourse = s.getCourse();
+
         s.setName(name);
         s.setAge(age);
         s.setCourse(course);
-        saveToFile();
+
+        if (!saveToFile()) {
+            s.setName(oldName);
+            s.setAge(oldAge);
+            s.setCourse(oldCourse);
+            return false;
+        }
         return true;
     }
 
@@ -45,22 +62,28 @@ public class StudentService {
         if (s == null) {
             return false;
         }
+        int position = students.indexOf(s);
         students.remove(s);
-        saveToFile();
+        if (!saveToFile()) {
+            students.add(position, s); // put it back
+            return false;
+        }
         return true;
     }
 
-    public ArrayList<Student> getAllStudents() {
-        return students;
+    public List<Student> getAllStudents() {
+        return Collections.unmodifiableList(new ArrayList<>(students));
     }
 
-    private void saveToFile() {
+    private boolean saveToFile() {
         try (PrintWriter pw = new PrintWriter(new FileWriter(FILE_NAME))) {
             for (Student s : students) {
                 pw.println(s.toFileString());
             }
+            return !pw.checkError();
         } catch (IOException e) {
             System.out.println("Error while saving file: " + e.getMessage());
+            return false;
         }
     }
 
@@ -71,17 +94,32 @@ public class StudentService {
         }
         try (BufferedReader br = new BufferedReader(new FileReader(file))) {
             String line;
+            int lineNumber = 0;
             while ((line = br.readLine()) != null) {
-                String[] parts = line.split(",");
-                if (parts.length == 4) {
-                    int id = Integer.parseInt(parts[0]);
-                    String name = parts[1];
-                    int age = Integer.parseInt(parts[2]);
-                    String course = parts[3];
-                    students.add(new Student(id, name, age, course));
+                lineNumber++;
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+                try {
+                    String[] parts = line.split(",");
+                    if (parts.length != 4) {
+                        throw new IllegalArgumentException("expected 4 values");
+                    }
+                    int id = Integer.parseInt(parts[0].trim());
+                    int age = Integer.parseInt(parts[2].trim());
+                    Student s = new Student(id, parts[1], age, parts[3]);
+
+                    if (findById(id) != null) {
+                        System.out.println("Line " + lineNumber + " skipped: duplicate ID " + id);
+                    } else {
+                        students.add(s);
+                    }
+                } catch (IllegalArgumentException e) {
+                    
+                    System.out.println("Line " + lineNumber + " skipped: " + e.getMessage());
                 }
             }
-        } catch (IOException | NumberFormatException e) {
+        } catch (IOException e) {
             System.out.println("Error while reading file: " + e.getMessage());
         }
     }
