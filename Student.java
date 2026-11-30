@@ -1,15 +1,18 @@
 public class Student {
 
-    private int id;
+    private final int id;
     private String name;
     private int age;
     private String course;
 
     public Student(int id, String name, int age, String course) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("ID must be a positive number");
+        }
         this.id = id;
-        this.name = name;
-        this.age = age;
-        this.course = course;
+        setName(name);
+        setAge(age);
+        setCourse(course);
     }
 
     public int getId() {
@@ -29,18 +32,31 @@ public class Student {
     }
 
     public void setName(String name) {
-        this.name = name;
+        this.name = checkText(name, "Name");
     }
 
     public void setAge(int age) {
+        if (age < 1 || age > 100) {
+            throw new IllegalArgumentException("Age must be between 1 and 100");
+        }
         this.age = age;
     }
 
     public void setCourse(String course) {
-        this.course = course;
+        this.course = checkText(course, "Course");
     }
 
-    // format used when saving into the file
+    
+    private String checkText(String value, String fieldName) {
+        if (value == null || value.trim().isEmpty()) {
+            throw new IllegalArgumentException(fieldName + " cannot be empty");
+        }
+        if (value.contains(",")) {
+            throw new IllegalArgumentException(fieldName + " cannot contain a comma");
+        }
+        return value.trim();
+    }
+
     public String toFileString() {
         return id + "," + name + "," + age + "," + course;
     }
